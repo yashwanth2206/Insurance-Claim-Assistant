@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # 🛡️ InsuranceClaimPro
 
 **AI-Powered Insurance Claim Assistant** — A scalable MERN stack platform for intelligent policy analysis, claim processing, and eligibility evaluation using RAG and Google Gemini.
@@ -203,3 +204,6 @@ The frontend runs at `http://localhost:5173` and the backend API at `http://loca
 ## 📄 License
 
 ISC
+=======
+# InsuranceClaimAssistant
+>>>>>>> 5b2f4461a82ea70cb8e29c70e69f302f214d64b9
