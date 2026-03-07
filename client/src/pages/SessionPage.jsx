@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import ReactMarkdown from 'react-markdown';
 import api from '../services/api';
 import './SessionPage.css';
 
@@ -31,8 +32,14 @@ function RuleEvaluationBlock({ evaluation }) {
       </div>
       {evaluation.reasons?.length > 0 && (
         <div className="rule-section">
-          <p className="rule-label">Reasons</p>
+          <p className="rule-label issue-label">❌ Issues</p>
           <ul className="rule-list">{evaluation.reasons.map((r, i) => <li key={i}>• {r}</li>)}</ul>
+        </div>
+      )}
+      {evaluation.satisfiedCriteria?.length > 0 && (
+        <div className="rule-section">
+          <p className="rule-label satisfied-label">✅ Criteria Met</p>
+          <ul className="rule-list">{evaluation.satisfiedCriteria.map((s, i) => <li key={i}>• {s}</li>)}</ul>
         </div>
       )}
       {evaluation.warnings?.length > 0 && (
@@ -78,6 +85,12 @@ function UploadZone({ onUploadComplete, sessionId, isInline }) {
       const formData = new FormData();
       formData.append('policyDocument', file);
       if (sessionId) formData.append('sessionId', sessionId);
+
+      // Attach userId so the session is linked to the logged-in user
+      try {
+        const u = JSON.parse(localStorage.getItem('user') || '{}');
+        if (u._id) formData.append('userId', u._id);
+      } catch { /* ignore */ }
 
       const res = await api.post('/upload-policy', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
@@ -169,18 +182,30 @@ function SessionPage() {
   const [error, setError] = useState('');
   const [ruleEvaluation, setRuleEvaluation] = useState(null);
   const bottomRef = useRef(null);
+  const prevMsgCount = useRef(0);
 
   // Session list for sidebar
   const [sessions, setSessions] = useState([]);
 
-  // Auto-scroll
+  // Get user ID from localStorage
+  const getUserId = () => {
+    try {
+      const u = JSON.parse(localStorage.getItem('user') || '{}');
+      return u._id || '000000000000000000000000';
+    } catch { return '000000000000000000000000'; }
+  };
+
+  // Auto-scroll only when new messages arrive
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (messages.length > prevMsgCount.current) {
+      bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+    prevMsgCount.current = messages.length;
   }, [messages]);
 
   // Load sessions for sidebar
   useEffect(() => {
-    api.get('/session/user/000000000000000000000000')
+    api.get(`/session/user/${getUserId()}`)
       .then((res) => setSessions(res.data.data || []))
       .catch(() => {});
   }, [sessionId]); // refresh when session changes
@@ -288,6 +313,7 @@ function SessionPage() {
         message: text,
         policyId,
         sessionId: sessionId || undefined,
+        userId: getUserId(),
       });
 
       const data = res.data.data;
@@ -338,7 +364,7 @@ function SessionPage() {
 
   return (
     <div className="page session-page">
-      <div className="container session-container">
+      <div className={`container session-container ${phase === 'chat' ? 'has-eval' : ''}`}>
 
         {/* ── Session Sidebar ── */}
         <div className="session-sidebar glass-card animate-in">
@@ -424,9 +450,6 @@ function SessionPage() {
                 </div>
               )}
 
-              {/* Rule Evaluation */}
-              {ruleEvaluation && <RuleEvaluationBlock evaluation={ruleEvaluation} />}
-
               {/* Messages */}
               <div className="chat-messages">
                 {messages.map((msg) => (
@@ -435,7 +458,7 @@ function SessionPage() {
                       {msg.sender === 'agent' ? '🤖' : '👤'}
                     </div>
                     <div className="message-body">
-                      <p className="message-content">{msg.content}</p>
+                      <div className="message-content"><ReactMarkdown>{msg.content}</ReactMarkdown></div>
                       <span className="message-time">{msg.timestamp}</span>
                     </div>
                   </div>
@@ -481,6 +504,22 @@ function SessionPage() {
             </>
           )}
         </div>
+
+        {/* ── Right Eval Panel ── */}
+        {phase === 'chat' && (
+          <div className="eval-panel glass-card animate-in" style={{ animationDelay: '0.2s' }}>
+            <h3 className="eval-panel-title">📋 Claim Evaluation</h3>
+            {ruleEvaluation ? (
+              <RuleEvaluationBlock evaluation={ruleEvaluation} />
+            ) : (
+              <div className="eval-placeholder">
+                <span className="eval-placeholder-icon">🔍</span>
+                <p>Submit claim details to see eligibility evaluation here.</p>
+              </div>
+            )}
+          </div>
+        )}
+
       </div>
     </div>
   );

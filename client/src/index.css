@@ -1,6 +1,6 @@
 /* ========================
    Insurance Claim Pro — Global Styles
-   Modern dark theme with glassmorphism
+   Clean professional light theme
    ======================== */
 
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
@@ -8,41 +8,41 @@
 /* ---------- CSS Custom Properties ---------- */
 :root {
   /* Primary palette */
-  --color-primary: #6366f1;
-  --color-primary-light: #818cf8;
-  --color-primary-dark: #4f46e5;
-  --color-primary-glow: rgba(99, 102, 241, 0.35);
+  --color-primary: #4f46e5;
+  --color-primary-light: #6366f1;
+  --color-primary-dark: #4338ca;
+  --color-primary-glow: rgba(79, 70, 229, 0.15);
 
   /* Accent */
-  --color-accent: #06b6d4;
-  --color-accent-light: #22d3ee;
+  --color-accent: #0891b2;
+  --color-accent-light: #06b6d4;
 
   /* Success / Warning / Error */
-  --color-success: #10b981;
-  --color-warning: #f59e0b;
-  --color-error: #ef4444;
+  --color-success: #059669;
+  --color-warning: #d97706;
+  --color-error: #dc2626;
 
   /* Backgrounds */
-  --bg-body: #0f0f1a;
-  --bg-surface: rgba(255, 255, 255, 0.04);
-  --bg-glass: rgba(255, 255, 255, 0.06);
-  --bg-glass-hover: rgba(255, 255, 255, 0.1);
-  --bg-card: rgba(30, 30, 50, 0.7);
+  --bg-body: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-glass: rgba(255, 255, 255, 0.85);
+  --bg-glass-hover: rgba(99, 102, 241, 0.04);
+  --bg-card: #ffffff;
 
   /* Text */
-  --text-primary: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
+  --text-primary: #1e293b;
+  --text-secondary: #64748b;
+  --text-muted: #94a3b8;
 
   /* Borders */
-  --border-glass: rgba(255, 255, 255, 0.08);
-  --border-active: rgba(99, 102, 241, 0.5);
+  --border-glass: rgba(0, 0, 0, 0.08);
+  --border-active: rgba(79, 70, 229, 0.35);
 
   /* Shadows */
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.2);
-  --shadow-md: 0 4px 20px rgba(0, 0, 0, 0.3);
-  --shadow-lg: 0 8px 40px rgba(0, 0, 0, 0.4);
-  --shadow-glow: 0 0 30px var(--color-primary-glow);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.06), 0 2px 4px rgba(0, 0, 0, 0.04);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.08), 0 4px 8px rgba(0, 0, 0, 0.04);
+  --shadow-glow: 0 0 20px var(--color-primary-glow);
 
   /* Radius */
   --radius-sm: 8px;
@@ -82,29 +82,13 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Gradient background mesh */
-body::before {
-  content: '';
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background:
-    radial-gradient(ellipse at 20% 20%, rgba(99, 102, 241, 0.08) 0%, transparent 50%),
-    radial-gradient(ellipse at 80% 80%, rgba(6, 182, 212, 0.06) 0%, transparent 50%),
-    radial-gradient(ellipse at 50% 50%, rgba(139, 92, 246, 0.04) 0%, transparent 70%);
-  pointer-events: none;
-  z-index: -1;
-}
-
 a {
-  color: var(--color-primary-light);
+  color: var(--color-primary);
   text-decoration: none;
   transition: color var(--transition-fast);
 }
 a:hover {
-  color: var(--color-accent-light);
+  color: var(--color-primary-dark);
 }
 
 img {
@@ -125,17 +109,15 @@ ul, ol {
 }
 
 .glass-card {
-  background: var(--bg-glass);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background: var(--bg-card);
   border: 1px solid var(--border-glass);
   border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
   transition: all var(--transition-base);
 }
 .glass-card:hover {
-  background: var(--bg-glass-hover);
   border-color: var(--border-active);
-  box-shadow: var(--shadow-glow);
+  box-shadow: var(--shadow-md);
   transform: translateY(-2px);
 }
 
@@ -158,18 +140,18 @@ ul, ol {
 .btn-primary {
   background: linear-gradient(135deg, var(--color-primary), var(--color-primary-dark));
   color: #fff;
-  box-shadow: 0 4px 15px var(--color-primary-glow);
+  box-shadow: 0 4px 12px var(--color-primary-glow);
 }
 .btn-primary:hover {
   background: linear-gradient(135deg, var(--color-primary-light), var(--color-primary));
   transform: translateY(-2px);
-  box-shadow: 0 6px 25px var(--color-primary-glow);
+  box-shadow: 0 6px 20px var(--color-primary-glow);
   color: #fff;
 }
 
 .btn-outline {
   background: transparent;
-  color: var(--color-primary-light);
+  color: var(--color-primary);
   border: 1px solid var(--color-primary);
 }
 .btn-outline:hover {
@@ -205,11 +187,11 @@ ul, ol {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--text-muted);
+  background: #cbd5e1;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--text-secondary);
+  background: #94a3b8;
 }
 
 /* ---------- Animations ---------- */
@@ -230,8 +212,8 @@ ul, ol {
 }
 
 @keyframes pulse-glow {
-  0%, 100% { box-shadow: 0 0 20px var(--color-primary-glow); }
-  50% { box-shadow: 0 0 40px var(--color-primary-glow); }
+  0%, 100% { box-shadow: 0 0 12px var(--color-primary-glow); }
+  50% { box-shadow: 0 0 24px var(--color-primary-glow); }
 }
 
 .animate-in {

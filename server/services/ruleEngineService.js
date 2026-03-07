@@ -37,7 +37,8 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
  */
 const runCoreEvaluation = (policyMeta, claimData, requiredFields) => {
   let confidenceScore = 1.0;
-  const reasons = [];
+  const reasons = [];           // Only negative / failing checks
+  const satisfiedCriteria = [];  // Positive / passing checks
   const warnings = [];
   const missingInputs = [];
   let status = 'Eligible';
@@ -48,13 +49,20 @@ const runCoreEvaluation = (policyMeta, claimData, requiredFields) => {
   for (const field of requiredFields) {
     if (!claimData[field] || claimData[field].toString().trim() === '') {
       missingInputs.push(field);
-      confidenceScore -= 0.2;
     }
   }
 
   if (missingInputs.length > 0) {
-    status = 'Insufficient Data';
-    reasons.push(`Missing required fields: ${missingInputs.join(', ')}`);
+    // Only mark as Insufficient Data if more than half fields are missing
+    // Otherwise, allow evaluation to proceed with warnings
+    if (missingInputs.length > requiredFields.length / 2) {
+      status = 'Insufficient Data';
+      reasons.push(`Missing required fields: ${missingInputs.join(', ')}`);
+      confidenceScore -= 0.2 * missingInputs.length;
+    } else {
+      warnings.push(`Some optional fields not provided: ${missingInputs.join(', ')}`);
+      confidenceScore -= 0.1 * missingInputs.length;
+    }
   }
 
   // If we don't even have basic data, return early
@@ -62,6 +70,7 @@ const runCoreEvaluation = (policyMeta, claimData, requiredFields) => {
     return {
       status: 'Insufficient Data',
       reasons,
+      satisfiedCriteria,
       warnings,
       missingInputs,
       confidenceScore: clamp(confidenceScore, 0, 1),
@@ -82,7 +91,7 @@ const runCoreEvaluation = (policyMeta, claimData, requiredFields) => {
       status = 'Not Eligible';
       reasons.push(`Claim type "${claimData.claimType}" is not covered under this policy. Covered items: ${policyMeta.coverageItems.join(', ')}`);
     } else {
-      reasons.push(`Claim type "${claimData.claimType}" is covered under this policy.`);
+      satisfiedCriteria.push(`Claim type "${claimData.claimType}" is covered under this policy.`);
     }
   }
 
@@ -103,17 +112,26 @@ const runCoreEvaluation = (policyMeta, claimData, requiredFields) => {
   }
 
   // ---------------------------------------------------------------
-  // C. Waiting period — days since policy start > waitingPeriodDays
+  // C. Waiting period — days between policy start and incident > waitingPeriodDays
   // ---------------------------------------------------------------
   if (policyMeta.waitingPeriodDays > 0 && claimData.incidentDate) {
     const incidentDate = new Date(claimData.incidentDate);
-    const now = new Date();
-    // Approximate: use policy creation as start (metadata may not have exact date)
-    const daysSinceStart = Math.floor((incidentDate - new Date(now.getFullYear(), 0, 1)) / (1000 * 60 * 60 * 24));
+    // Use actual policy start date if available, otherwise skip this check
+    const policyStartStr = policyMeta.policyStartDate || policyMeta.createdAt;
 
-    if (daysSinceStart < policyMeta.waitingPeriodDays) {
-      status = 'Not Eligible';
-      reasons.push(`Claim is within the waiting period of ${policyMeta.waitingPeriodDays} days.`);
+    if (policyStartStr) {
+      const policyStart = new Date(policyStartStr);
+      const daysSinceStart = Math.floor((incidentDate - policyStart) / (1000 * 60 * 60 * 24));
+
+      if (daysSinceStart >= 0 && daysSinceStart < policyMeta.waitingPeriodDays) {
+        status = 'Not Eligible';
+        reasons.push(`Claim is within the waiting period of ${policyMeta.waitingPeriodDays} days (${daysSinceStart} days since policy start).`);
+      } else if (daysSinceStart >= policyMeta.waitingPeriodDays) {
+        satisfiedCriteria.push(`Claim is past the ${policyMeta.waitingPeriodDays}-day waiting period.`);
+      }
+    } else {
+      // No policy start date — can't evaluate waiting period, add a warning
+      warnings.push(`Unable to verify waiting period — policy start date not available.`);
     }
   }
 
@@ -132,7 +150,7 @@ const runCoreEvaluation = (policyMeta, claimData, requiredFields) => {
       confidenceScore -= 0.1;
       warnings.push(`Claim amount (${claimAmount}) is near the coverage limit (${coverageLimit}).`);
     } else {
-      reasons.push(`Claim amount (${claimAmount}) is within coverage limit (${coverageLimit}).`);
+      satisfiedCriteria.push(`Claim amount (${claimAmount}) is within coverage limit (${coverageLimit}).`);
     }
   }
 
@@ -152,13 +170,14 @@ const runCoreEvaluation = (policyMeta, claimData, requiredFields) => {
       confidenceScore -= 0.1;
       warnings.push(`Claim is close to the ${claimDeadlineDays}-day filing deadline (${daysSinceIncident} days since incident).`);
     } else {
-      reasons.push(`Claim is within the ${claimDeadlineDays}-day filing deadline.`);
+      satisfiedCriteria.push(`Claim is within the ${claimDeadlineDays}-day filing deadline.`);
     }
   }
 
   return {
     status,
     reasons,
+    satisfiedCriteria,
     warnings,
     missingInputs,
     confidenceScore: clamp(confidenceScore, 0, 1),

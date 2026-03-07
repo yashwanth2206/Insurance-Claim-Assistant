@@ -34,9 +34,18 @@ function RuleEvaluationBlock({ evaluation }) {
 
       {evaluation.reasons?.length > 0 && (
         <div className="rule-section">
-          <p className="rule-label">Reasons</p>
+          <p className="rule-label issue-label">❌ Issues</p>
           <ul className="rule-list">
             {evaluation.reasons.map((r, i) => <li key={i}>• {r}</li>)}
+          </ul>
+        </div>
+      )}
+
+      {evaluation.satisfiedCriteria?.length > 0 && (
+        <div className="rule-section">
+          <p className="rule-label satisfied-label">✅ Criteria Met</p>
+          <ul className="rule-list">
+            {evaluation.satisfiedCriteria.map((s, i) => <li key={i}>• {s}</li>)}
           </ul>
         </div>
       )}

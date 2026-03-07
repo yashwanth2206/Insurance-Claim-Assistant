@@ -29,6 +29,7 @@ const claimSessionSchema = new mongoose.Schema(
         default: '',
       },
       reasons: [{ type: String }],
+      satisfiedCriteria: [{ type: String }],
       warnings: [{ type: String }],
       missingInputs: [{ type: String }],
       confidenceScore: { type: Number, default: 0, min: 0, max: 1 },

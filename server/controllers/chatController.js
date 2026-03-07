@@ -1,7 +1,7 @@
 /**
  * Chat Controller
  * Handles AI chat conversation with full pipeline:
- * Extract claim inputs → Update session → RAG retrieval → Rule evaluation → Cohere response
+ * Fetch policy → Extract claim inputs (LLM) → Update session → RAG retrieval → Rule evaluation → Cohere response
  */
 
 const ChatMessage = require('../models/ChatMessage');
@@ -10,7 +10,7 @@ const EligibilityResult = require('../models/EligibilityResult');
 const Policy = require('../models/Policy');
 const { retrieveRelevantChunks } = require('../services/ragService');
 const { generateResponse } = require('../services/cohereService');
-const { evaluateClaim } = require('../services/ruleEngineService');
+const { evaluateClaim, REQUIRED_FIELDS } = require('../services/ruleEngineService');
 const { extractClaimInputs } = require('../services/claimInputExtractor');
 
 // @desc    Send a message — extract inputs, evaluate rules, retrieve context, generate response
@@ -18,7 +18,7 @@ const { extractClaimInputs } = require('../services/claimInputExtractor');
 // @access  Public (will be protected in future)
 const sendMessage = async (req, res, next) => {
   try {
-    const { policyId, message, sessionId } = req.body;
+    const { policyId, message, sessionId, userId } = req.body;
 
     // ---------------------------------------------------------------
     // Validate required fields
@@ -40,10 +40,22 @@ const sendMessage = async (req, res, next) => {
     console.log(`[Chat] Query for policy ${policyId}: "${message.substring(0, 80)}..."`);
 
     // ---------------------------------------------------------------
-    // 1. Extract structured claim inputs from user message
+    // 1. Fetch Policy.structuredMetadata (needed for LLM extraction)
     // ---------------------------------------------------------------
-    const extractedInputs = extractClaimInputs(message);
-    console.log(`[Chat] Extracted inputs:`, Object.keys(extractedInputs).length > 0 ? extractedInputs : 'none');
+    let policyDoc = null;
+    let structuredMetadata = null;
+    try {
+      policyDoc = await Policy.findById(policyId);
+      if (policyDoc) {
+        structuredMetadata = policyDoc.structuredMetadata || null;
+      }
+    } catch (policyError) {
+      console.error(`[Chat] Policy fetch failed: ${policyError.message}`);
+    }
+
+    // Determine insurance type and required fields for LLM extraction
+    const insuranceType = structuredMetadata?.insuranceType || 'unknown';
+    const requiredFields = REQUIRED_FIELDS[insuranceType] || ['claimType', 'claimAmount', 'incidentDate'];
 
     // ---------------------------------------------------------------
     // 2. Find or create ClaimSession
@@ -59,41 +71,49 @@ const sendMessage = async (req, res, next) => {
       // Auto-create session on first message if none exists
       if (!session) {
         session = await ClaimSession.create({
-          userId: '000000000000000000000000', // Placeholder until auth is added
+          userId: userId || '000000000000000000000000',
           policyId,
         });
         currentSessionId = session._id.toString();
         console.log(`[Chat] Created new session ${currentSessionId}`);
       }
+    } catch (sessionError) {
+      console.error(`[Chat] Session creation failed: ${sessionError.message}`);
+    }
 
-      // Merge extracted inputs into collectedInputs
-      if (Object.keys(extractedInputs).length > 0) {
+    // Build already-collected inputs from session
+    const alreadyCollected = {};
+    if (session && session.collectedInputs) {
+      for (const [key, value] of session.collectedInputs) {
+        alreadyCollected[key] = value;
+      }
+    }
+
+    // ---------------------------------------------------------------
+    // 3. Extract structured claim inputs via LLM (with regex fallback)
+    // ---------------------------------------------------------------
+    const { extractedFields, followUpQuestion } = await extractClaimInputs(
+      message, insuranceType, requiredFields, alreadyCollected
+    );
+    console.log(`[Chat] Extracted inputs:`, Object.keys(extractedFields).length > 0 ? extractedFields : 'none');
+    if (followUpQuestion) {
+      console.log(`[Chat] Follow-up question: "${followUpQuestion}"`);
+    }
+
+    // Merge extracted inputs into session
+    try {
+      if (session && Object.keys(extractedFields).length > 0) {
         const currentInputs = session.collectedInputs || new Map();
-        for (const [key, value] of Object.entries(extractedInputs)) {
+        for (const [key, value] of Object.entries(extractedFields)) {
           currentInputs.set(key, value);
         }
         session.collectedInputs = currentInputs;
         session.conversationStage = 'gathering_info';
         await session.save();
-        console.log(`[Chat] Updated session ${currentSessionId} with ${Object.keys(extractedInputs).length} new inputs`);
+        console.log(`[Chat] Updated session ${currentSessionId} with ${Object.keys(extractedFields).length} new inputs`);
       }
     } catch (sessionError) {
       console.error(`[Chat] Session update failed: ${sessionError.message}`);
-      // Non-critical — continue without session
-    }
-
-    // ---------------------------------------------------------------
-    // 3. Fetch Policy.structuredMetadata
-    // ---------------------------------------------------------------
-    let policyDoc = null;
-    let structuredMetadata = null;
-    try {
-      policyDoc = await Policy.findById(policyId);
-      if (policyDoc) {
-        structuredMetadata = policyDoc.structuredMetadata || null;
-      }
-    } catch (policyError) {
-      console.error(`[Chat] Policy fetch failed: ${policyError.message}`);
     }
 
     // ---------------------------------------------------------------
@@ -108,8 +128,7 @@ const sendMessage = async (req, res, next) => {
           claimData[key] = value;
         }
       } else {
-        // If no session, use only what was extracted from this message
-        Object.assign(claimData, extractedInputs);
+        Object.assign(claimData, extractedFields);
       }
 
       // Only evaluate if we have at least some claim data
@@ -168,7 +187,7 @@ const sendMessage = async (req, res, next) => {
     }
 
     // ---------------------------------------------------------------
-    // 7. Generate AI response via OpenRouter (with rule evaluation context)
+    // 7. Generate AI response via Cohere (with rule evaluation context)
     // ---------------------------------------------------------------
     let aiReply;
     try {
@@ -176,6 +195,13 @@ const sendMessage = async (req, res, next) => {
     } catch (llmError) {
       console.error(`[Chat] LLM generation failed: ${llmError.message}`);
       aiReply = 'I apologize, but I am currently unable to generate a detailed response due to high demand on the AI service. Please try again in a moment. Your claim data has been recorded.';
+    }
+
+    // ---------------------------------------------------------------
+    // 7b. Prepend follow-up question if there are missing inputs
+    // ---------------------------------------------------------------
+    if (followUpQuestion && ruleEvaluation && ruleEvaluation.status === 'Insufficient Data') {
+      aiReply = `${followUpQuestion}\n\n${aiReply}`;
     }
 
     // ---------------------------------------------------------------
@@ -210,7 +236,8 @@ const sendMessage = async (req, res, next) => {
         retrievedChunks: retrievedChunks.length,
         policyId,
         sessionId: currentSessionId || null,
-        extractedInputs: Object.keys(extractedInputs).length > 0 ? extractedInputs : null,
+        extractedInputs: Object.keys(extractedFields).length > 0 ? extractedFields : null,
+        followUpQuestion: followUpQuestion || null,
         ruleEvaluation: ruleEvaluation || null,
       },
     });

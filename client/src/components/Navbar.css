@@ -2,10 +2,11 @@
   position: sticky;
   top: 0;
   z-index: 100;
-  background: rgba(15, 15, 26, 0.85);
+  background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border-bottom: 1px solid var(--border-glass);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
 }
 
 .navbar-inner {
@@ -33,7 +34,7 @@
 }
 
 .brand-accent {
-  color: var(--color-primary-light);
+  color: var(--color-primary);
 }
 
 .navbar-links {
@@ -52,11 +53,11 @@
 }
 .nav-link:hover {
   color: var(--text-primary);
-  background: var(--bg-glass);
+  background: rgba(0, 0, 0, 0.04);
 }
 .nav-link.active {
-  color: var(--color-primary-light);
-  background: rgba(99, 102, 241, 0.12);
+  color: var(--color-primary);
+  background: rgba(79, 70, 229, 0.08);
 }
 
 .navbar-actions .btn-sm {
@@ -64,9 +65,44 @@
   font-size: 0.85rem;
 }
 
+/* ── User profile in navbar ── */
+.navbar-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.user-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+
+.user-name {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.logout-btn {
+  padding: 6px 14px !important;
+  font-size: 0.8rem !important;
+}
+
 /* Mobile responsive */
 @media (max-width: 768px) {
   .navbar-links {
+    display: none;
+  }
+  .user-name {
     display: none;
   }
 }

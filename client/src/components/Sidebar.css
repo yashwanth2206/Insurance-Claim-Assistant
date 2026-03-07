@@ -1,7 +1,7 @@
 .sidebar {
   width: 240px;
   min-height: calc(100vh - 72px);
-  background: var(--bg-glass);
+  background: rgba(255, 255, 255, 0.7);
   backdrop-filter: blur(16px);
   border-right: 1px solid var(--border-glass);
   padding: 24px 16px;
@@ -38,12 +38,12 @@
   transition: all var(--transition-fast);
 }
 .sidebar-link:hover {
-  background: var(--bg-glass-hover);
+  background: rgba(0, 0, 0, 0.04);
   color: var(--text-primary);
 }
 .sidebar-link.active {
-  background: rgba(99, 102, 241, 0.12);
-  color: var(--color-primary-light);
+  background: rgba(79, 70, 229, 0.08);
+  color: var(--color-primary);
 }
 
 .sidebar-icon {

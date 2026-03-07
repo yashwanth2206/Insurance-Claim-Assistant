@@ -125,6 +125,45 @@ const callCohere = async (preamble, message) => {
 };
 
 // ---------------------------------------------------------------------------
+// Build claim input extraction prompt
+// ---------------------------------------------------------------------------
+const buildClaimExtractionPrompt = (userMessage, insuranceType, requiredFields, alreadyCollected) => {
+  const collectedSummary = Object.keys(alreadyCollected).length > 0
+    ? `Already collected from previous messages:\n${Object.entries(alreadyCollected).map(([k, v]) => `  - ${k}: ${v}`).join('\n')}`
+    : 'No fields have been collected yet.';
+
+  const preamble = `You are a precise claim data extraction assistant. Your ONLY job is to extract structured claim information from the user's message and return strict JSON.
+
+Insurance type: ${insuranceType || 'unknown'}
+Required fields for this claim type: ${requiredFields.join(', ')}
+
+${collectedSummary}
+
+Instructions:
+1. Extract ONLY the fields that appear in the user's CURRENT message. Do NOT repeat already-collected fields.
+2. Use these exact field keys: claimType, claimAmount, incidentDate, diagnosis, deviceModel, beneficiary, vehicleNumber
+3. For claimAmount, extract the numeric value as a string (e.g. "50000")
+4. For incidentDate, normalize to YYYY-MM-DD format
+5. For claimType, use short descriptive labels like: "hospitalization", "accidental damage", "theft", "collision", "cancer diagnosis", "death", "fire damage", "screen damage", etc.
+6. After extraction, check which required fields are STILL missing (not in current extraction AND not in already-collected). If any are missing, generate a friendly, conversational follow-up question asking for those specific fields.
+7. If ALL required fields are now satisfied (between already-collected and newly extracted), set followUpQuestion to null.
+
+Return ONLY valid JSON — no explanation, no markdown fences. Format:
+{
+  "extractedFields": { "fieldName": "value", ... },
+  "followUpQuestion": "string or null"
+}
+
+If the message contains no extractable claim data at all, return:
+{
+  "extractedFields": {},
+  "followUpQuestion": "a question asking for claim details"
+}`;
+
+  return { preamble, message: userMessage };
+};
+
+// ---------------------------------------------------------------------------
 // Exports
 // ---------------------------------------------------------------------------
 
@@ -158,7 +197,28 @@ const extractMetadataJson = async (policyText) => {
   }
 };
 
+/**
+ * Extract structured claim inputs from a user's chat message using LLM.
+ * @param {string} userMessage - The user's raw message
+ * @param {string} insuranceType - e.g. 'health', 'mobile', 'life', 'vehicle'
+ * @param {string[]} requiredFields - Fields needed for this insurance type
+ * @param {Object} alreadyCollected - Previously collected inputs from session
+ * @returns {Promise<string>} - Raw JSON string from LLM
+ */
+const extractClaimInputsFromMessage = async (userMessage, insuranceType, requiredFields, alreadyCollected = {}) => {
+  try {
+    const { preamble, message } = buildClaimExtractionPrompt(userMessage, insuranceType, requiredFields, alreadyCollected);
+    const text = await callCohere(preamble, message);
+    console.log(`[Cohere] Claim input extraction returned ${text.length} chars`);
+    return text;
+  } catch (error) {
+    console.error(`[Cohere] extractClaimInputsFromMessage failed: ${error.message}`);
+    throw error;
+  }
+};
+
 module.exports = {
   generateResponse,
   extractMetadataJson,
+  extractClaimInputsFromMessage,
 };

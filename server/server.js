@@ -16,6 +16,7 @@ const uploadRoutes = require('./routes/uploadRoutes');
 const chatRoutes = require('./routes/chatRoutes');
 const eligibilityRoutes = require('./routes/eligibilityRoutes');
 const sessionRoutes = require('./routes/sessionRoutes');
+const authRoutes = require('./routes/authRoutes');
 
 // Middleware imports
 const errorHandler = require('./middleware/errorHandler');
@@ -42,6 +43,7 @@ app.get('/api/health', (req, res) => {
   res.json({ success: true, message: 'Insurance Claim Pro API is running' });
 });
 
+app.use('/api/auth', authRoutes);
 app.use('/api/upload-policy', uploadRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/eligibility-check', eligibilityRoutes);

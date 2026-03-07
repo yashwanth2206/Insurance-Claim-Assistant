@@ -98,10 +98,11 @@ async function testChatFlow() {
   // Message with claim data
   const message = 'I want to claim for hospitalization, amount 50000, incident on 2026-02-10, diagnosed with fracture';
 
-  // Step 1: Extract claim inputs (real function, no DB needed)
+  // Step 1: Extract claim inputs (real function — will use regex fallback without live Cohere)
   const { extractClaimInputs } = require('./services/claimInputExtractor');
-  const extractedInputs = extractClaimInputs(message);
+  const { extractedFields: extractedInputs, followUpQuestion } = await extractClaimInputs(message);
   console.log(`\n  extractedInputs:`, extractedInputs);
+  console.log(`  followUpQuestion:`, followUpQuestion || '(none — regex fallback)');
 
   // Step 2: Merge into mock session
   const session = makeMockDoc({

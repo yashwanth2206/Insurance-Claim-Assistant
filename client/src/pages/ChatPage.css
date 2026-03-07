@@ -304,6 +304,8 @@
   color: var(--text-muted);
   margin-bottom: 4px;
 }
+.issue-label { color: #ef4444; }
+.satisfied-label { color: #10b981; }
 .warning-label { color: #f59e0b; }
 .missing-label { color: #6366f1; }
 .rule-list {
