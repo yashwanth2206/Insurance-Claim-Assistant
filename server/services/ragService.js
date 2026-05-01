@@ -161,12 +161,16 @@ const retrieveRelevantChunks = async (policyId, query, topK = 3) => {
 
     const queryEmbedding = await generateEmbedding(query);
 
+    const policyIdArray = Array.isArray(policyId)
+      ? policyId.map((id) => id.toString())
+      : [policyId.toString()];
+
     const results = await index.query({
       topK,
       vector: queryEmbedding,
       includeMetadata: true,
       filter: {
-        policyId: { $eq: policyId.toString() },
+        policyId: { $in: policyIdArray },
       },
     });
 

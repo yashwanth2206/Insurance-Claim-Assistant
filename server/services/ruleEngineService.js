@@ -84,13 +84,37 @@ const runCoreEvaluation = (policyMeta, claimData, requiredFields) => {
   const coverageItems = (policyMeta.coverageItems || []).map((c) => c.toLowerCase().trim());
 
   if (claimType && coverageItems.length > 0) {
-    const covered = coverageItems.some(
+    // 1. Exact or partial string match
+    let covered = coverageItems.some(
       (item) => item.includes(claimType) || claimType.includes(item)
     );
+
+    // 2. Semantic/Keyword fallback (especially for health insurance)
+    if (!covered) {
+      const keywords = {
+        'chemotherapy': ['cancer', 'oncology', 'radiotherapy'],
+        'cancer': ['carcinoma', 'neoplasm', 'tumor', 'chemotherapy', 'oncology'],
+        'delivery': ['maternity', 'pregnancy', 'childbirth'],
+        'accident': ['injury', 'trauma', 'emergency'],
+      };
+
+      // Check if claimType or any coverage item contains related keywords
+      for (const [key, synonyms] of Object.entries(keywords)) {
+        if (claimType.includes(key) || synonyms.some(s => claimType.includes(s))) {
+          if (coverageItems.some(item => item.includes(key) || synonyms.some(s => item.includes(s)))) {
+            covered = true;
+            status = 'Needs Review'; // Mark as Needs Review if it's a keyword match but not exact
+            warnings.push(`Claim type "${claimData.claimType}" matched via related terms in policy.`);
+            break;
+          }
+        }
+      }
+    }
+
     if (!covered) {
       status = 'Not Eligible';
-      reasons.push(`Claim type "${claimData.claimType}" is not covered under this policy. Covered items: ${policyMeta.coverageItems.join(', ')}`);
-    } else {
+      reasons.push(`Claim type "${claimData.claimType}" is not explicitly covered under this policy. Covered items: ${policyMeta.coverageItems.join(', ')}`);
+    } else if (status !== 'Needs Review') {
       satisfiedCriteria.push(`Claim type "${claimData.claimType}" is covered under this policy.`);
     }
   }

@@ -17,6 +17,7 @@ const chatRoutes = require('./routes/chatRoutes');
 const eligibilityRoutes = require('./routes/eligibilityRoutes');
 const sessionRoutes = require('./routes/sessionRoutes');
 const authRoutes = require('./routes/authRoutes');
+const fraudRoutes = require('./routes/fraudRoutes');
 
 // Middleware imports
 const errorHandler = require('./middleware/errorHandler');
@@ -48,6 +49,7 @@ app.use('/api/upload-policy', uploadRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/eligibility-check', eligibilityRoutes);
 app.use('/api/session', sessionRoutes);
+app.use('/api/fraud', fraudRoutes);
 
 // ---------------------
 // Error Handling

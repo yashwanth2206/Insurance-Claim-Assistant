@@ -11,9 +11,14 @@ const ClaimSession = require('../models/ClaimSession');
 const createSession = async (req, res, next) => {
   try {
     const { userId, policyId } = req.body;
+    console.log(`[Session] Creating session for userId: ${userId}`);
+
+    if (!userId) {
+      return res.status(400).json({ success: false, message: 'userId is required' });
+    }
 
     const session = await ClaimSession.create({
-      userId: userId || '000000000000000000000000',
+      userId,
       policyId,
     });
 
@@ -49,6 +54,11 @@ const getSession = async (req, res, next) => {
 const getUserSessions = async (req, res, next) => {
   try {
     const { userId } = req.params;
+    console.log(`[Session] Fetching sessions for userId: ${userId}`);
+
+    if (!userId) {
+      return res.status(400).json({ success: false, message: 'userId is required' });
+    }
 
     const sessions = await ClaimSession.find({ userId })
       .populate('policyId', 'fileName structuredMetadata fileType')

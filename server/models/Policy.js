@@ -3,14 +3,21 @@ const mongoose = require('mongoose');
 const policySchema = new mongoose.Schema(
   {
     userId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
+      type: String,
       required: [true, 'User ID is required'],
     },
     fileName: {
       type: String,
       required: [true, 'File name is required'],
       trim: true,
+    },
+    documentName: {
+      type: String,
+      trim: true,
+    },
+    extractedText: {
+      type: String,
+      default: '',
     },
     fileUrl: {
       type: String,

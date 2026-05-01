@@ -1,0 +1,59 @@
+﻿node : C:\Users\dell\OneDr
+ive\Desktop\Yash project\I
+nsuranceClaimAssistant\ser
+ver\controllers\chatContro
+ller.js:83
+At line:1 char:1
++ node server.js 2> 
+error.log
++ ~~~~~~~~~~~~~~~~~~~~~~~~
+~~~
+    + CategoryInfo        
+      : NotSpecified: (C  
+  :\Users\dell\O...ontr   
+ oller.js:83:String) [    
+], RemoteException
+    + FullyQualifiedError 
+   Id : NativeCommandErr  
+  or
+ 
+    let session = null;
+        ^
+
+SyntaxError: Identifier 
+'session' has already 
+been declared
+    at wrapSafe (node:inte
+rnal/modules/cjs/loader:17
+43:18)
+    at Module._compile (no
+de:internal/modules/cjs/lo
+ader:1786:20)
+    at Object..js (node:in
+ternal/modules/cjs/loader:
+1943:10)
+    at Module.load (node:i
+nternal/modules/cjs/loader
+:1533:32)
+    at Module._load (node:
+internal/modules/cjs/loade
+r:1335:12)
+    at wrapModuleLoad (nod
+e:internal/modules/cjs/loa
+der:255:19)
+    at Module.require (nod
+e:internal/modules/cjs/loa
+der:1556:12)
+    at require (node:inter
+nal/modules/helpers:152:16
+)
+    at Object.<anonymous> 
+(C:\Users\dell\OneDrive\De
+sktop\Yash project\Insuran
+ceClaimAssistant\server\ro
+utes\chatRoutes.js:3:41)
+    at Module._compile (no
+de:internal/modules/cjs/lo
+ader:1812:14)
+
+Node.js v24.14.0

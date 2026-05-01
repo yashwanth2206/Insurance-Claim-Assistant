@@ -20,13 +20,24 @@ const uploadPolicy = async (req, res, next) => {
     if (!req.file) {
       return res.status(400).json({
         success: false,
-        message: 'No file uploaded. Please attach a PDF document.',
+        message: 'No file uploaded. Please attach a document (PDF or Image).',
       });
     }
 
-    const { filename, path: filePath, mimetype, size } = req.file;
+    const { filename, path: filePath, mimetype, size, originalname } = req.file;
 
-    console.log(`[Upload] Processing file: ${filename} (${(size / 1024).toFixed(1)} KB)`);
+    // Validate userId
+    const userId = req.body.userId;
+    console.log(`[Upload] Processing file: ${filename} for userId: ${userId}`);
+
+    if (!userId) {
+      return res.status(400).json({ success: false, message: 'userId is required' });
+    }
+
+    // Validate mimetype (already filtered by multer but good to check)
+    if (!mimetype.includes('pdf') && !mimetype.includes('image')) {
+      console.warn(`[Upload] Non-standard mimetype: ${mimetype}`);
+    }
 
     // 2. Extract text from PDF
     let text;
@@ -39,11 +50,9 @@ const uploadPolicy = async (req, res, next) => {
       });
     }
 
-    if (!text || text.trim().length < 50) {
-      return res.status(422).json({
-        success: false,
-        message: 'Document contains too little text to process. Please upload a valid policy document.',
-      });
+    if (!text || text.trim().length === 0) {
+      console.warn('[Upload] Extracted text is empty or very short.');
+      text = text || ''; // Ensure it's not null
     }
 
     // 3. Chunk the document
@@ -64,10 +73,11 @@ const uploadPolicy = async (req, res, next) => {
     const fileType = ['pdf', 'docx', 'txt', 'png', 'jpg'].includes(ext) ? ext : 'pdf';
 
     // 6. Save policy to MongoDB (initially not indexed)
-    const userId = req.body.userId || '000000000000000000000000';
     const policy = await Policy.create({
       userId,
       fileName: filename,
+      documentName: req.body.documentName || originalname,
+      extractedText: text,
       fileUrl: `/uploads/${filename}`,
       fileType,
       metadata,
@@ -84,12 +94,21 @@ const uploadPolicy = async (req, res, next) => {
       session = await ClaimSession.findById(existingSessionId);
       if (session) {
         console.log(`[Upload] Adding document to existing session ${session._id}`);
+        // Add to policyIds array
+        if (!session.policyIds) session.policyIds = [];
+        if (!session.policyIds.includes(policy._id)) {
+          session.policyIds.push(policy._id);
+        }
+        // Also update primary policyId if none set (unlikely but safe)
+        if (!session.policyId) session.policyId = policy._id;
+        await session.save();
       }
     }
     if (!session) {
       session = await ClaimSession.create({
         userId,
         policyId: policy._id,
+        policyIds: [policy._id],
       });
       console.log(`[Upload] New session created: ${session._id}`);
     }

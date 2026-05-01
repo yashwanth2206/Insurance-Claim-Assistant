@@ -13,17 +13,18 @@ const { evaluateClaim } = require('../services/ruleEngineService');
 // @access  Public (will be protected in future)
 const checkEligibility = async (req, res, next) => {
   try {
-    const { sessionId, policyId } = req.body;
+    const { sessionId, policyId, userId } = req.body;
+    console.log(`[Eligibility] Checking for userId: ${userId}, session: ${sessionId}`);
 
     // Validate required fields
-    if (!sessionId || !policyId) {
+    if (!sessionId || !policyId || !userId) {
       return res.status(400).json({
         success: false,
-        message: 'Both sessionId and policyId are required.',
+        message: 'sessionId, policyId, and userId are all required.',
       });
     }
 
-    // 1. Fetch session and policy
+    // 1. Fetch session and all associated policies
     const session = await ClaimSession.findById(sessionId);
     if (!session) {
       return res.status(404).json({
@@ -32,23 +33,19 @@ const checkEligibility = async (req, res, next) => {
       });
     }
 
-    const policy = await Policy.findById(policyId);
-    if (!policy) {
+    const policyIds = session.policyIds && session.policyIds.length > 0 
+      ? session.policyIds 
+      : [policyId];
+
+    const policies = await Policy.find({ _id: { $in: policyIds } });
+    if (policies.length === 0) {
       return res.status(404).json({
         success: false,
-        message: 'Policy not found.',
+        message: 'Policies not found.',
       });
     }
 
-    const structuredMetadata = policy.structuredMetadata;
-    if (!structuredMetadata || !structuredMetadata.insuranceType) {
-      return res.status(422).json({
-        success: false,
-        message: 'Policy does not have structured metadata. Please re-upload or update the policy.',
-      });
-    }
-
-    // 2. Build claim data from session's collected inputs
+    // 2. Build claim data from session's accumulated inputs
     const claimData = {};
     if (session.collectedInputs) {
       for (const [key, value] of session.collectedInputs) {
@@ -63,29 +60,52 @@ const checkEligibility = async (req, res, next) => {
       });
     }
 
-    // 3. Evaluate claim
-    const evaluation = evaluateClaim(
-      structuredMetadata.insuranceType,
-      structuredMetadata,
-      claimData
-    );
+    // 3. Evaluate claim against all policies
+    let bestEvaluation = null;
+    let selectedPolicy = null;
 
-    // 4. Update session with evaluation
-    session.ruleEvaluation = evaluation;
-    session.conversationStage = evaluation.missingInputs.length > 0 ? 'gathering_info' : 'completed';
+    for (const p of policies) {
+      const structuredMetadata = p.structuredMetadata;
+      if (structuredMetadata && structuredMetadata.insuranceType) {
+        const evaluation = evaluateClaim(
+          structuredMetadata.insuranceType,
+          structuredMetadata,
+          claimData
+        );
+        
+        if (!bestEvaluation || 
+            (evaluation.status === 'Eligible' && bestEvaluation.status !== 'Eligible') ||
+            (evaluation.status === 'Needs Review' && bestEvaluation.status === 'Not Eligible') ||
+            (evaluation.confidenceScore > bestEvaluation.confidenceScore && evaluation.status === bestEvaluation.status)) {
+          bestEvaluation = evaluation;
+          selectedPolicy = p;
+        }
+      }
+    }
+
+    if (!bestEvaluation) {
+      return res.status(422).json({
+        success: false,
+        message: 'No policies in this session have structured metadata for evaluation.',
+      });
+    }
+
+    // 4. Update session with best evaluation
+    session.ruleEvaluation = bestEvaluation;
+    session.conversationStage = bestEvaluation.missingInputs.length > 0 ? 'gathering_info' : 'completed';
     await session.save();
 
     // 5. Save to EligibilityResult model
     const eligibilityResult = await EligibilityResult.create({
       sessionId,
-      policyId,
-      eligible: evaluation.status === 'Eligible',
-      criteria: evaluation.reasons.map((reason) => ({
+      policyId: selectedPolicy._id,
+      eligible: bestEvaluation.status === 'Eligible',
+      criteria: bestEvaluation.reasons.concat(bestEvaluation.satisfiedCriteria).map((reason) => ({
         rule: reason.split(':')[0] || reason,
         passed: !reason.toLowerCase().includes('not') && !reason.toLowerCase().includes('exceeds'),
         details: reason,
       })),
-      notes: `Confidence: ${evaluation.confidenceScore.toFixed(2)} | Warnings: ${evaluation.warnings.join('; ') || 'None'}`,
+      notes: `Confidence: ${bestEvaluation.confidenceScore.toFixed(2)} | Warnings: ${bestEvaluation.warnings.join('; ') || 'None'}`,
     });
 
     // 6. Return response
@@ -94,9 +114,9 @@ const checkEligibility = async (req, res, next) => {
       data: {
         eligibilityResultId: eligibilityResult._id,
         sessionId,
-        policyId,
-        insuranceType: structuredMetadata.insuranceType,
-        evaluation,
+        policyId: selectedPolicy._id,
+        insuranceType: selectedPolicy.structuredMetadata.insuranceType,
+        evaluation: bestEvaluation,
         collectedInputs: claimData,
       },
     });
